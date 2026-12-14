@@ -47,7 +47,15 @@ jobs:
           free -h
           df -h /
           podman --version || true
-          ls -la /dev/kvm || echo 'no /dev/kvm'
+
+      - name: Set up KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm not available on this runner; build-disk-image needs it"
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -la /dev/kvm
 
       - name: Install build dependencies
         run: |
@@ -60,15 +68,6 @@ jobs:
       - name: Build bootc image
         working-directory: bink/node-images/fedora
         run: sudo make build-bootc-image KUBE_MINOR="${KUBE_MINOR}"
-
-      - name: Set up KVM
-        run: |
-          if [ ! -e /dev/kvm ]; then
-            echo "::error::/dev/kvm not available on this runner; build-disk-image needs it"
-            exit 1
-          fi
-          sudo chmod 666 /dev/kvm
-          ls -la /dev/kvm
 
       - name: Build disk image
         working-directory: bink/node-images/fedora
