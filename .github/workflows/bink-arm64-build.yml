@@ -9,9 +9,9 @@ on:
         default: main
         type: string
       runner:
-        description: "runs-on label (e.g. cncf-ubuntu-24.04-4-16-arm)"
+        description: "runs-on label (e.g. cncf-ubuntu-26.04-4-16-arm)"
         required: false
-        default: cncf-ubuntu-24.04-4-16-arm
+        default: cncf-ubuntu-26.04-4-16-arm
         type: string
       kube-minor:
         description: "Kubernetes minor version"
@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'cncf-ubuntu-24.04-4-16-arm' }}
+    runs-on: ${{ inputs.runner || 'cncf-ubuntu-26.04-4-16-arm' }}
     timeout-minutes: 120
     env:
       BINK_REF: ${{ inputs.bink-ref || 'main' }}
