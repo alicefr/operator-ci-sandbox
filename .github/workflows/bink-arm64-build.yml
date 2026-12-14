@@ -1,0 +1,81 @@
+name: Bink ARM64 image build
+
+on:
+  workflow_dispatch:
+    inputs:
+      bink-ref:
+        description: "bink branch, tag or commit to build"
+        required: false
+        default: main
+        type: string
+      kube-minor:
+        description: "Kubernetes minor version"
+        required: false
+        default: "1.36"
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/bink-arm64-build.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: github-arm64-2c-8gb
+    timeout-minutes: 120
+    env:
+      BINK_REF: ${{ inputs.bink-ref || 'main' }}
+      KUBE_MINOR: ${{ inputs.kube-minor || '1.36' }}
+    steps:
+      - name: Clone bink
+        uses: actions/checkout@v4
+        with:
+          repository: bootc-dev/bink
+          ref: ${{ env.BINK_REF }}
+          path: bink
+
+      - name: Show runner info
+        run: |
+          uname -a
+          nproc
+          free -h
+          df -h /
+          podman --version || true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq make podman
+
+      - name: Set up KVM
+        run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::/dev/kvm not available on this runner; build-disk-image needs it"
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -la /dev/kvm
+
+      - name: Set up AppArmor
+        uses: ./bink/.github/actions/setup-apparmor
+
+      - name: Build bootc image
+        working-directory: bink/node-images/fedora
+        run: sudo make build-bootc-image KUBE_MINOR="${KUBE_MINOR}"
+
+      - name: Build disk image
+        working-directory: bink/node-images/fedora
+        run: sudo make build-disk-image KUBE_MINOR="${KUBE_MINOR}"
+
+      - name: List images
+        if: always()
+        run: sudo podman images
+
+      - name: Upload bcvk logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bcvk-logs
+          path: /tmp/bcvk-logs/
+          if-no-files-found: ignore
