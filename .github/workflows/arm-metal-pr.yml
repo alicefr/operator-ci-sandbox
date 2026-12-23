@@ -1,0 +1,47 @@
+name: Launch ARM Bare Metal EC2 Instance
+
+on:
+  pull_request:
+    branches: [ main ]
+
+env:
+  AWS_REGION: "us-east-1" # Change to your target AWS Region
+  INSTANCE_TYPE: "c7g.metal"
+
+permissions:
+  id-token: write # Required to request the GitHub OIDC token
+  contents: read
+
+jobs:
+  launch-arm-metal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::418272754616:role/GitHubAction-ArmBareMetalRole
+          role-session-name: GitHub_to_AWS_via_FederatedOIDC
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Launch ARM bare metal instance
+        run: |
+          AMI_ID=$(aws ssm get-parameter \
+            --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 \
+            --query "Parameter.Value" --output text)
+
+          INSTANCE_ID=$(aws ec2 run-instances \
+            --image-id "$AMI_ID" \
+            --instance-type "${{ env.INSTANCE_TYPE }}" \
+            --count 1 \
+            --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=github-arm-metal}]' \
+            --query "Instances[0].InstanceId" --output text)
+
+          echo "Launched instance: $INSTANCE_ID"
+          aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+          echo "Instance $INSTANCE_ID is now running."
