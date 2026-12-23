@@ -1,7 +1,8 @@
 name: Launch ARM Bare Metal EC2 Instance
 
 on:
-  pull_request:
+  pull_request_target:
+    types: [labeled]
     branches: [ main ]
 
 env:
@@ -9,15 +10,20 @@ env:
   INSTANCE_TYPE: "c7g.metal"
 
 permissions:
-  id-token: write # Required to request the GitHub OIDC token
+  id-token: write
   contents: read
 
 jobs:
   launch-arm-metal:
+    # Only run when a maintainer adds the 'run-arm-ci' label
+    if: github.event.label.name == 'run-arm-ci'
+    environment: aws-ci
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout PR head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v6
